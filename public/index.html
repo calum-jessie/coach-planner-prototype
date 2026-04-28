@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>CoachPlanner Prototype</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f8f4;
+      margin: 0;
+      padding: 20px;
+    }
+
+    h1 { color: #1f5c35; }
+
+    h2 {
+      color: #244d35;
+      border-bottom: 2px solid #dceadc;
+      padding-bottom: 5px;
+    }
+
+    .nav { margin-bottom: 20px; }
+
+    button {
+      background: #1f5c35;
+      color: white;
+      border: none;
+      padding: 10px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      margin-right: 8px;
+    }
+
+    button:hover { background: #174527; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    .section {
+      background: white;
+      padding: 18px;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+      margin-bottom: 20px;
+    }
+
+    .card {
+      border: 1px solid #ddd;
+      padding: 12px;
+      margin-bottom: 10px;
+      border-radius: 8px;
+      background: #fff;
+      cursor: pointer;
+    }
+
+    .card:hover { background: #eef7ee; }
+
+    .tag {
+      display: inline-block;
+      background: #1f5c35;
+      color: white;
+      padding: 4px 8px;
+      border-radius: 5px;
+      font-size: 12px;
+      margin: 2px;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 8px;
+      margin: 6px 0 12px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+    }
+
+    textarea { height: 80px; }
+
+    .hidden { display: none; }
+  </style>
+</head>
+
+<body>
+
+  <h1>CoachPlanner Prototype</h1>
+
+  <div class="nav">
+    <button onclick="showSection('dashboard')">Dashboard</button>
+    <button onclick="showSection('players')">Players</button>
+    <button onclick="showSection('groups')">Groups</button>
+    <button onclick="showSection('drills')">Drill Library</button>
+  </div>
+
+  <div id="dashboard" class="page">
+    <div class="grid">
+      <div class="section">
+        <h2>Sessions</h2>
+        <div id="sessionsList"></div>
+      </div>
+
+      <div class="section">
+        <h2>Session Details</h2>
+        <div id="sessionDetails">Click a session to view details.</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="players" class="page hidden">
+    <div class="section">
+      <h2>Players</h2>
+      <div id="playersList"></div>
+    </div>
+  </div>
+
+  <div id="groups" class="page hidden">
+    <div class="section">
+      <h2>Groups</h2>
+      <div id="groupsList"></div>
+    </div>
+  </div>
+
+  <div id="drills" class="page hidden">
+    <div class="section">
+      <h2>Drill Library</h2>
+      <div id="drillsList"></div>
+    </div>
+  </div>
+
+  <h3>Create Session</h3>
+
+<label>Coach ID</label>
+<input id="coachId" type="number" placeholder="Enter coach ID (e.g. 1)">
+
+<label>Date</label>
+<input id="sessionDate" type="date">
+
+<label>Time</label>
+<input id="sessionTime" type="time">
+
+<label>Duration (minutes)</label>
+<input id="duration" type="number">
+
+<label>Type</label>
+<select id="sessionType">
+  <option value="Individual">Individual</option>
+  <option value="Group">Group</option>
+</select>
+
+<button onclick="createSession()">Create Session</button>
+
+<hr>
+
+  <script>
+    let currentSessionId = null;
+
+    function formatDate(dateValue) {
+      const date = new Date(dateValue);
+      return date.toISOString().substring(0, 10);
+    }
+
+    function formatTime(timeValue) {
+  const date = new Date(timeValue);
+  return date.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true
+  });
+}
+
+    function showSection(sectionId) {
+      document.querySelectorAll(".page").forEach(page => {
+        page.classList.add("hidden");
+      });
+
+      document.getElementById(sectionId).classList.remove("hidden");
+
+      if (sectionId === "dashboard") loadSessions();
+      if (sectionId === "players") loadPlayers();
+      if (sectionId === "groups") loadGroups();
+      if (sectionId === "drills") loadDrills();
+    }
+
+    async function loadSessions() {
+      const response = await fetch("/api/sessions");
+      const sessions = await response.json();
+
+      const container = document.getElementById("sessionsList");
+      container.innerHTML = "";
+
+    
+      sessions.forEach(session => {
+        const card = document.createElement("div");
+        card.className = "card";
+
+        card.innerHTML = `
+          <h3>${session.session_type} Session</h3>
+          <p><strong>Date:</strong> ${formatDate(session.session_date)}</p>
+          <p><strong>Time:</strong> ${formatTime(session.start_time)}</p>
+          <p><strong>Duration:</strong> ${session.duration_minutes} minutes</p>
+          <p><strong>Coach:</strong> ${session.coach_name}</p>
+          <span class="tag">${session.status}</span>
+        `;
+
+        card.onclick = () => loadSessionDetails(session.session_id);
+        container.appendChild(card);
+      });
+    }
+
+    async function loadSessionDetails(sessionId) {
+      currentSessionId = sessionId;
+
+      const response = await fetch(`/api/session/${sessionId}`);
+      const data = await response.json();
+
+      const details = document.getElementById("sessionDetails");
+
+      details.innerHTML = `
+        <h3>${data.session.session_type} Session</h3>
+        <p><strong>Date:</strong> ${formatDate(data.session.session_date)}</p>
+        <p><strong>Time:</strong> ${formatTime(data.session.start_time)}</p>
+        <p><strong>Status:</strong> ${data.session.status}</p>
+        <p><strong>Coach:</strong> ${data.session.coach_name}</p>
+
+        <button onclick="markCompleted(${sessionId})">Mark Session Completed</button>
+
+        <h3>Players</h3>
+        <ul>
+          ${data.players.map(p => `
+            <li>${p.first_name} ${p.last_name} — ${p.skill_level}, ${p.dominant_hand}-handed</li>
+          `).join("")}
+        </ul>
+
+        <h3>Planned Drills</h3>
+        <ul>
+          ${data.drills.map(d => `
+            <li>
+              <strong>${d.drill_order}. ${d.drill_name}</strong>
+              — ${d.planned_duration_minutes} minutes
+              <br>${d.description}
+              <br><em>Equipment:</em> ${d.equipment_needed}
+            </li>
+          `).join("")}
+        </ul>
+
+        <h3>Performance Notes</h3>
+        <ul>
+          ${
+            data.notes.length === 0
+              ? "<li>No notes recorded yet.</li>"
+              : data.notes.map(n => `
+                <li>
+                  <strong>${n.first_name} ${n.last_name}</strong>:
+                  ${n.note_text}
+                  <br>Rating: ${n.rating}/5
+                </li>
+              `).join("")
+          }
+        </ul>
+
+        <h3>Add Performance Note</h3>
+
+        <label>Player</label>
+        <select id="notePlayer">
+          ${data.players.map(p => `
+            <option value="${p.player_id}">${p.first_name} ${p.last_name}</option>
+          `).join("")}
+        </select>
+
+        <label>Rating</label>
+        <select id="noteRating">
+          <option value="5">5 - Excellent</option>
+          <option value="4">4 - Good</option>
+          <option value="3">3 - Average</option>
+          <option value="2">2 - Needs Work</option>
+          <option value="1">1 - Struggling</option>
+        </select>
+
+        <label>Note</label>
+        <textarea id="noteText" placeholder="Enter performance feedback..."></textarea>
+
+        <button onclick="addPerformanceNote()">Save Note</button>
+      `;
+    }
+
+    async function addPerformanceNote() {
+      const playerId = document.getElementById("notePlayer").value;
+      const rating = document.getElementById("noteRating").value;
+      const noteText = document.getElementById("noteText").value;
+
+      if (!noteText) {
+        alert("Please enter a note.");
+        return;
+      }
+
+      await fetch("/api/notes", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          session_id: currentSessionId,
+          player_id: playerId,
+          note_text: noteText,
+          rating: rating
+        })
+      });
+
+      alert("Note saved.");
+      loadSessionDetails(currentSessionId);
+    }
+
+    async function markCompleted(sessionId) {
+      await fetch(`/api/session/${sessionId}/complete`, {
+        method: "PUT"
+      });
+
+      alert("Session marked as completed.");
+      loadSessions();
+      loadSessionDetails(sessionId);
+    }
+
+    async function loadPlayers() {
+      const response = await fetch("/api/players");
+      const players = await response.json();
+
+      const container = document.getElementById("playersList");
+      container.innerHTML = "";
+
+      players.forEach(player => {
+        container.innerHTML += `
+          <div class="card">
+            <h3>${player.first_name} ${player.last_name}</h3>
+            <p><strong>Age:</strong> ${player.age}</p>
+            <p><strong>Skill Level:</strong> ${player.skill_level}</p>
+            <p><strong>Dominant Hand:</strong> ${player.dominant_hand}</p>
+          </div>
+        `;
+      });
+    }
+
+    async function loadGroups() {
+      const response = await fetch("/api/groups");
+      const data = await response.json();
+
+      const container = document.getElementById("groupsList");
+      container.innerHTML = "";
+
+      data.groups.forEach(group => {
+        const groupMembers = data.members.filter(member => member.group_id === group.group_id);
+
+        container.innerHTML += `
+          <div class="card">
+            <h3>${group.group_name}</h3>
+            <p><strong>Level:</strong> ${group.group_level}</p>
+            <p><strong>Coach:</strong> ${group.coach_name}</p>
+
+            <h4>Players</h4>
+            <ul>
+              ${groupMembers.map(member => `
+                <li>${member.first_name} ${member.last_name} — ${member.skill_level}</li>
+              `).join("")}
+            </ul>
+          </div>
+        `;
+      });
+    }
+
+    async function loadDrills() {
+      const response = await fetch("/api/drills");
+      const data = await response.json();
+
+      const container = document.getElementById("drillsList");
+      container.innerHTML = "";
+
+      data.drills.forEach(drill => {
+        const drillTags = data.tags.filter(tag => tag.drill_id === drill.drill_id);
+
+        container.innerHTML += `
+          <div class="card">
+            <h3>${drill.drill_name}</h3>
+            <p>${drill.description}</p>
+            <p><strong>Duration:</strong> ${drill.duration_minutes} minutes</p>
+            <p><strong>Players:</strong> ${drill.min_players}–${drill.max_players}</p>
+            <p><strong>Difficulty:</strong> ${drill.difficulty_level}</p>
+            <p><strong>Equipment:</strong> ${drill.equipment_needed}</p>
+
+            <p>
+              ${drillTags.map(tag => `
+                <span class="tag">${tag.tag_name}</span>
+              `).join("")}
+            </p>
+          </div>
+        `;
+      });
+    }
+
+    loadSessions();
+  </script>
+
+</body>
+</html>
